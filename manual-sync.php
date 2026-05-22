@@ -118,7 +118,7 @@ function sync() {
         }
     } else {
         echo "拉取最新代码...\n";
-        $output = shell_exec("git reset --hard HEAD && git clean -fd && git pull origin {$config['git_branch']} 2>&1");
+        $output = shell_exec("git reset --hard HEAD && git pull origin {$config['git_branch']} 2>&1");
     }
     
     echo "\nGit 输出:\n{$output}\n";

@@ -118,7 +118,7 @@ function sync() {
         }
     } else {
         writeLog('Pulling latest changes...');
-        $output = shell_exec("git reset --hard HEAD && git clean -fd && git pull origin {$config['git_branch']} 2>&1");
+        $output = shell_exec("git reset --hard HEAD && git pull origin {$config['git_branch']} 2>&1");
     }
     
     writeLog('Git output: ' . trim($output));
