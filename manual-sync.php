@@ -76,17 +76,46 @@ function sync() {
     global $config;
     writeLog('Starting sync process...');
     
+    $codePath = $config['deploy_path'];
+    
     echo "\n正在同步代码...\n";
     
-    if (!is_dir($config['deploy_path'])) {
-        mkdir($config['deploy_path'], 0755, true);
+    if (!is_dir($codePath)) {
+        mkdir($codePath, 0755, true);
     }
     
-    chdir($config['deploy_path']);
+    chdir($codePath);
     
     if (!is_dir('.git')) {
-        echo "首次克隆仓库...\n";
-        $output = shell_exec("git clone --branch {$config['git_branch']} {$config['git_repo']} . 2>&1");
+        echo "检查现有文件...\n";
+        $existingFiles = glob('.git*') + glob('*');
+        $existingFiles = array_filter($existingFiles, fn($f) => !in_array($f, ['.', '..']));
+        
+        if (!empty($existingFiles) && $codePath !== __DIR__) {
+            echo "备份现有文件到临时目录...\n";
+            $tempPath = sys_get_temp_dir() . '/qccm_backup_' . time();
+            mkdir($tempPath);
+            foreach ($existingFiles as $file) {
+                if (is_dir($file) && $file !== '.' && $file !== '..') {
+                    rename($file, $tempPath . '/' . $file);
+                } elseif (is_file($file)) {
+                    rename($file, $tempPath . '/' . $file);
+                }
+            }
+            echo "克隆仓库...\n";
+            $output = shell_exec("git clone --branch {$config['git_branch']} {$config['git_repo']} . 2>&1");
+            echo "恢复同步脚本...\n";
+            foreach (glob($tempPath . '/*') as $file) {
+                $basename = basename($file);
+                if (!file_exists($basename)) {
+                    rename($file, $basename);
+                }
+            }
+            rmdir($tempPath);
+        } else {
+            echo "首次克隆仓库...\n";
+            $output = shell_exec("git clone --branch {$config['git_branch']} {$config['git_repo']} . 2>&1");
+        }
     } else {
         echo "拉取最新代码...\n";
         $output = shell_exec("git reset --hard HEAD && git clean -fd && git pull origin {$config['git_branch']} 2>&1");

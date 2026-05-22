@@ -78,15 +78,44 @@ function sync() {
     global $config;
     writeLog('Starting sync process...');
     
-    if (!is_dir($config['deploy_path'])) {
-        mkdir($config['deploy_path'], 0755, true);
+    $codePath = $config['deploy_path'];
+    
+    if (!is_dir($codePath)) {
+        mkdir($codePath, 0755, true);
     }
     
-    chdir($config['deploy_path']);
+    chdir($codePath);
     
     if (!is_dir('.git')) {
-        writeLog('Initializing Git repository...');
-        $output = shell_exec("git clone --branch {$config['git_branch']} {$config['git_repo']} . 2>&1");
+        writeLog('Checking existing files...');
+        $existingFiles = glob('.git*') + glob('*');
+        $existingFiles = array_filter($existingFiles, fn($f) => !in_array($f, ['.', '..']));
+        
+        if (!empty($existingFiles) && $codePath !== __DIR__) {
+            writeLog('Moving existing files to temp directory...');
+            $tempPath = sys_get_temp_dir() . '/qccm_backup_' . time();
+            mkdir($tempPath);
+            foreach ($existingFiles as $file) {
+                if (is_dir($file) && $file !== '.' && $file !== '..') {
+                    rename($file, $tempPath . '/' . $file);
+                } elseif (is_file($file)) {
+                    rename($file, $tempPath . '/' . $file);
+                }
+            }
+            writeLog('Cloning repository...');
+            $output = shell_exec("git clone --branch {$config['git_branch']} {$config['git_repo']} . 2>&1");
+            writeLog('Restoring sync scripts from temp directory...');
+            foreach (glob($tempPath . '/*') as $file) {
+                $basename = basename($file);
+                if (!file_exists($basename)) {
+                    rename($file, $basename);
+                }
+            }
+            rmdir($tempPath);
+        } else {
+            writeLog('Initializing Git repository...');
+            $output = shell_exec("git clone --branch {$config['git_branch']} {$config['git_repo']} . 2>&1");
+        }
     } else {
         writeLog('Pulling latest changes...');
         $output = shell_exec("git reset --hard HEAD && git clean -fd && git pull origin {$config['git_branch']} 2>&1");
