@@ -1,0 +1,7 @@
+sync-config.php
+webhook.php
+manual-sync.php
+SYNC_README.md
+sync.log
+backups/
+.env
